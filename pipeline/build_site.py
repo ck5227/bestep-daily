@@ -61,16 +61,6 @@ def table_html(t):
             + "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r) + "</tr>" for r in t["rows"]) + "</table>")
 
 
-def chart_html(c):
-    """Crawlable text version of a chart: its data as a table (the live page draws the chart)."""
-    labels, series = c.get("labels", []), c.get("series", [])
-    unit = f"（單位：{esc(c['unit'])}）" if c.get("unit") else ""
-    return (f'<table class="tbl"><caption>{esc(c.get("title"))}{unit}</caption><tr><th></th>'
-            + "".join(f"<th>{esc(x.get('name'))}</th>" for x in series) + "</tr>"
-            + "".join("<tr><td>" + esc(l) + "</td>" + "".join(f"<td>{esc((x.get('values') or [''] * len(labels))[i])}</td>" for x in series) + "</tr>"
-                      for i, l in enumerate(labels)) + "</table>")
-
-
 def day_page(s, mock=False):
     """Static, crawlable page for one set (questions shown, answers folded)."""
     url = f"{BASE}{'mock' if mock else 'day'}/{s['date']}.html"
@@ -80,7 +70,7 @@ def day_page(s, mock=False):
     title = f"{name} {s['date']}｜{theme}"
     words = s.get("words", [])
     if mock:
-        desc = f"{s['date']} BESTEP 全真模擬考：聽力 35 題、閱讀 35 題，依官方題型（問答、短篇／長篇言談、詞彙、短文與圖表、長文圖文整合、段落小標配合題），附答案與中文詳解。"
+        desc = f"{s['date']} BESTEP 全真模擬考：聽力 35 題、閱讀 35 題，依官方題型（問答、短篇／長篇言談、詞彙、短文、長文與圖文整合），附答案與中文詳解。"
     else:
         desc = f"{s['date']} BESTEP 校園英文練習，主題「{theme}」：閱讀題、聽力題與今日單字（" + "、".join(w["en"] for w in words[:6]) + "），附答案與中文詳解。"
     body = [f'<p class="crumb"><a href="{home}">← 線上作答（含聽力朗讀）</a></p>',
@@ -102,9 +92,7 @@ def day_page(s, mock=False):
         if g.get("passage"):
             body.append('<div class="passage">' + (f"<h3>{esc(g.get('title'))}</h3>" if g.get("title") else "")
                         + "".join(f"<p>{esc(h)}</p>" for h in g.get("head", []))
-                        + ("<p><b>Headings</b></p><ol type=\"A\">" + "".join(f"<li>{esc(h)}</li>" for h in g["headings"]) + "</ol>" if g.get("headings") else "")
                         + "".join(f"<p>{esc(strip_md(p))}</p>" for p in g["passage"])
-                        + (chart_html(g["chart"]) if g.get("chart") else "")
                         + (table_html(g["table"]) if g.get("table") else "") + "</div>")
         for q in g.get("questions", []):
             n += 1; body.append(qblock(q, n))
@@ -200,7 +188,7 @@ def main():
     base = (RAW / "index.html").read_text(encoding="utf-8")
     base, n = re.subn(r"  // ---------- data ----------.*?</script>", lambda m: LOADER, base, flags=re.S)
     assert n == 1, "data loader block not found in raw/index.html"
-    old = 'g.passage.map(p=>/^[1-9]\\.$/.test(p.trim())?`<p class="pnum">${esc(p)}</p>`:`<p>${md(p)}</p>`).join("") + chartHTML(g.chart);'
+    old = 'g.passage.map(p=>`<p>${md(p)}</p>`).join("");'
     assert old in base, "passage render line not found"
     base = base.replace(old, old[:-1] + TABLE_JS, 1).replace("<html>", '<html lang="zh-Hant">', 1)
     base = base.replace("</head>", TABLE_CSS + "</head>", 1)
